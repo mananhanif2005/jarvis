@@ -18,8 +18,18 @@ export default function Sparkline({
         return { x, y };
     });
 
-    const linePoints = points.map((p) => `${p.x},${p.y}`).join(" ");
-    const areaPoints = `0,${height} ${linePoints} ${width},${height}`;
+    const linePath = points.reduce((path, point, index) => {
+        if (index === 0) return `M ${point.x} ${point.y}`;
+        const previous = points[index - 1];
+        const beforePrevious = points[index - 2] || previous;
+        const next = points[index + 1] || point;
+        const controlOneX = previous.x + (point.x - beforePrevious.x) / 6;
+        const controlOneY = previous.y + (point.y - beforePrevious.y) / 6;
+        const controlTwoX = point.x - (next.x - previous.x) / 6;
+        const controlTwoY = point.y - (next.y - previous.y) / 6;
+        return `${path} C ${controlOneX} ${controlOneY}, ${controlTwoX} ${controlTwoY}, ${point.x} ${point.y}`;
+    }, "");
+    const areaPath = `${linePath} L ${width} ${height} L 0 ${height} Z`;
     const last = points[points.length - 1];
 
     return (
@@ -29,14 +39,14 @@ export default function Sparkline({
             className={`${className} overflow-visible rounded bg-white/[0.02]`}
             aria-hidden="true"
         >
-            <polygon points={areaPoints} fill={fill} />
-            <polyline
+            <path d={areaPath} fill={fill} />
+            <path
+                d={linePath}
                 fill="none"
                 stroke={stroke}
-                strokeWidth="1.6"
+                strokeWidth="2.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                points={linePoints}
             />
             <circle cx={last.x} cy={last.y} r="2.2" fill={stroke} />
         </svg>

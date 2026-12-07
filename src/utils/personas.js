@@ -1,4 +1,4 @@
-export const PERSONA_ORDER = ["jarvis", "friday", "edith", "karen", "ultron"];
+export const PERSONA_ORDER = ["jarvis", "friday", "edith", "kiran", "ultron"];
 
 export const PERSONAS = {
     jarvis: {
@@ -66,21 +66,21 @@ export const PERSONAS = {
         textColor: "text-sky-300",
         borderColor: "border-sky-400/60",
     },
-    karen: {
-        id: "karen",
-        name: "Karen",
-        badge: "KAREN",
-        subtitle: "Warm Neural Suit Companion",
+    kiran: {
+        id: "kiran",
+        name: "Kiran",
+        badge: "KIRAN",
+        subtitle: "Adaptive Holographic Companion",
         accent: "violet",
-        pitch: 1.12,
-        rate: 0.98,
+        pitch: 1.08,
+        rate: 1.0,
         voiceGender: "female",
-        voiceLangPref: ["en-US", "en-IN", "ur-PK"],
+        voiceLangPref: ["en-IN", "ur-PK", "en-US"],
         tonePrompt:
-            "You are Karen, a warm, super friendly, helpful female AI companion. Keep replies cheerful, caring, and supportive in Roman Urdu.",
+            "You are Kiran, a natural, warm, and friendly female AI companion. Keep replies cheerful, caring, and supportive in Roman Urdu.",
         introRoman:
-            "Hey yaar, main Karen hoon! Main hamesha tumhari madad ke liye tayyar hoon — batao kya haal hai?",
-        introUrdu: "ہیلو یار، میں کیرن ہوں! میں ہمیشہ تمہاری مدد کے لیے تیار ہوں، بتاؤ کیا حال ہے؟",
+            "Hey yaar, main Kiran hoon! Main hamesha tumhari madad ke liye tayyar hoon — batao kya haal hai?",
+        introUrdu: "ہیلو یار، میں کرن ہوں! میں ہمیشہ تمہاری مدد کے لیے تیار ہوں، بتاؤ کیا حال ہے؟",
         glowBg: "bg-violet-400/20",
         glowRing: "shadow-[0_0_45px_rgba(167,139,250,0.45)]",
         idleRing: "shadow-[0_0_14px_rgba(167,139,250,0.12)]",
@@ -118,6 +118,7 @@ export function stripPersonaDots(text) {
         .replace(/\bF\.R\.I\.D\.A\.Y\.?/gi, "Friday")
         .replace(/\bE\.D\.I\.T\.H\.?/gi, "Edith")
         .replace(/\bK\.A\.R\.E\.N\.?/gi, "Karen")
+        .replace(/\bK\.I\.R\.A\.N\.?/gi, "Kiran")
         .replace(/\bU\.L\.T\.R\.O\.N\.?/gi, "Ultron");
 }
 
@@ -133,7 +134,7 @@ export function detectPersonaInText(text) {
     if (/\bjarvis\b|جاروس/.test(lower)) return "jarvis";
     if (/\bfriday\b|فرائیڈے|فرائڈے/.test(lower)) return "friday";
     if (/\bedith\b|ایڈتھ/.test(lower)) return "edith";
-    if (/\bkaren\b|کیرن/.test(lower)) return "karen";
+    if (/\bkiran\b|\bkaren\b|کرن|کیرن/.test(lower)) return "kiran";
     if (/\bultron\b|الٹران/.test(lower)) return "ultron";
     return null;
 }

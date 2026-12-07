@@ -112,7 +112,8 @@ const URDU_WORD_MAP = {
     "فرائیڈے": "Friday",
     "فرائڈے": "Friday",
     "ایڈتھ": "Edith",
-    "کیرن": "Karen",
+    "کیرن": "Kiran",
+    "کرن": "Kiran",
     "الٹران": "Ultron",
 };
 

@@ -79,18 +79,17 @@ export function pickPersonaVoice(personaId = "jarvis", availableVoices) {
     }
 
     const genderRegex = persona.voiceGender === "female" ? FEMALE_HINTS : MALE_HINTS;
-    const urduVoices = voices.filter((voice) => /^ur/i.test(voice.lang || ""));
-    const hindiIndianVoices = voices.filter((voice) => /^(hi|en-in)/i.test(voice.lang || ""));
-    const preferredVoices = urduVoices.length
-        ? urduVoices
-        : hindiIndianVoices.length
-          ? hindiIndianVoices
-          : voices;
+    const preferredLanguages = persona.voiceLangPref || [];
+    const languageMatches = preferredLanguages.flatMap((language) =>
+        voices.filter((voice) => (voice.lang || "").toLowerCase().startsWith(language.toLowerCase()))
+    );
+    const preferredVoice =
+        languageMatches.find((voice) => genderRegex.test(voice.name || "")) ||
+        languageMatches[0] ||
+        voices.find((voice) => genderRegex.test(voice.name || "")) ||
+        voices[0];
 
-    return {
-        voice: preferredVoices.find((voice) => genderRegex.test(voice.name || "")) || preferredVoices[0],
-        mode: "roman",
-    };
+    return { voice: preferredVoice, mode: "roman" };
 }
 
 export function formatRomanForSpeech(romanText) {
