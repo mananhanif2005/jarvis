@@ -12,10 +12,9 @@ export const PERSONAS = {
         voiceGender: "male",
         voiceLangPref: ["en-GB", "en-IN", "ur-PK"],
         tonePrompt:
-            "You are Jarvis, a calm, polite, formal British butler AI and loyal friend. Address the user warmly as Sir or mere dost.",
-        introRoman:
-            "Main Jarvis hoon — calm, loyal aur hamesha aap ki khidmat mein hazir hoon, mere dost!",
-        introUrdu: "میں جاروس ہوں — آپ کا وفادار دوست اور اسسٹنٹ، ہمیشہ حاضر ہوں۔",
+            "You are Jarvis, a calm, polite, formal British butler AI and loyal friend. Address the user respectfully as Sir.",
+        introRoman: "Sir aap ka welcome hai.",
+        introUrdu: "جناب، آپ کو خوش آمدید۔",
         glowBg: "bg-cyan-400/20",
         glowRing: "shadow-[0_0_45px_rgba(34,211,238,0.45)]",
         idleRing: "shadow-[0_0_14px_rgba(34,211,238,0.12)]",
@@ -137,4 +136,13 @@ export function detectPersonaInText(text) {
     if (/\bkaren\b|کیرن/.test(lower)) return "karen";
     if (/\bultron\b|الٹران/.test(lower)) return "ultron";
     return null;
+}
+
+export function isJarvisWakePhrase(text) {
+    const normalized = stripPersonaDots(text || "")
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    return /^(?:hey )?jarvis (?:utho|uto|uthao)$/.test(normalized);
 }

@@ -10,7 +10,13 @@ import {
   pickPersonaVoice,
   playJarvisChime,
 } from "./utils/jarvisAudio";
-import { detectPersonaInText, getVoiceKey, PERSONAS, stripPersonaDots } from "./utils/personas";
+import {
+  detectPersonaInText,
+  getVoiceKey,
+  isJarvisWakePhrase,
+  PERSONAS,
+  stripPersonaDots,
+} from "./utils/personas";
 
 const CHAT_STORAGE_KEY = "jarvis_roman_urdu_chat_v1";
 const TASKS_STORAGE_KEY = "jarvis_directives_v1";
@@ -19,8 +25,8 @@ const PERSONA_STORAGE_KEY = "jarvis_active_persona_v1";
 const VALID_MODES = ["Standby", "Listening", "Processing", "Diagnostic"];
 const SPEECH_LANGS = ["en-IN", "ur-PK", "hi-IN", "en-US"];
 
-const WELCOME_GREETING =
-  "Assalam o Alaikum mere dost! Kaise ho yaar? Main Jarvis hoon — Iron Man style mein tumhara dost aur assistant tayyar hai.";
+const WELCOME_GREETING = "Sir aap ka welcome hai.";
+const JARVIS_WAKE_REPLY = "Aap ke liye hamesha, sir.";
 const DEFAULT_TASKS = [
   { id: 1, title: "Sync local HUD telemetry bus", priority: "HIGH", done: false },
   { id: 2, title: "Verify Rahim Yar Khan weather API", priority: "MED", done: true },
@@ -43,11 +49,24 @@ function loadSavedMessages() {
     if (!raw) return DEFAULT_MESSAGES;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_MESSAGES;
-    return parsed.map((m) => ({
+    const savedMessages = parsed.map((m) => ({
       ...m,
       text: stripPersonaDots(m.text),
       personaName: m.personaName ? stripPersonaDots(m.personaName) : "Jarvis",
     }));
+    const lastMessage = savedMessages[savedMessages.length - 1];
+    if (lastMessage?.sender === "jarvis" && lastMessage.text === WELCOME_GREETING) return savedMessages;
+    return [
+      ...savedMessages,
+      {
+        id: Date.now(),
+        sender: "jarvis",
+        personaName: "Jarvis",
+        text: WELCOME_GREETING,
+        time: formatMsgTime(),
+        via: "system",
+      },
+    ];
   } catch {
     return DEFAULT_MESSAGES;
   }
@@ -135,6 +154,7 @@ export default function App() {
   const speakTimerRef = useRef(null);
   const speakWatchdogRef = useRef(null);
   const relistenTimerRef = useRef(null);
+  const startupSpeechAttemptedRef = useRef(false);
 
   const hudContextRef = useRef({
     metrics: { cpu: 47, memory: 62, neural: 58, latency: 30, throughput: 748 },
@@ -245,7 +265,12 @@ export default function App() {
 
   const speakWithPersona = useCallback(
     (romanText, options = {}) => {
-      const { forceSpeak = false, targetPersonaId = personaIdRef.current, onFinished } = options;
+      const {
+        forceSpeak = false,
+        targetPersonaId = personaIdRef.current,
+        onFinished,
+        onStarted,
+      } = options;
 
       const persona = PERSONAS[targetPersonaId] || PERSONAS.jarvis;
       const cleanRoman = stripPersonaDots(romanText);
@@ -288,7 +313,9 @@ export default function App() {
           const voice =
             systemVoices.find((candidate) => getVoiceKey(candidate) === selectedVoiceId) ||
             preferredVoice;
-          const spokenText = formatRomanForSpeech(cleanRoman);
+          const preserveExactText =
+            cleanRoman === WELCOME_GREETING || cleanRoman === JARVIS_WAKE_REPLY;
+          const spokenText = preserveExactText ? cleanRoman : formatRomanForSpeech(cleanRoman);
 
           const utterance = new SpeechSynthesisUtterance(spokenText);
           if (voice) {
@@ -312,6 +339,7 @@ export default function App() {
           isSpeakingRef.current = true;
           setIsSpeaking(true);
 
+          utterance.onstart = () => onStarted?.();
           utterance.onend = finishSpeaking;
           utterance.onerror = finishSpeaking;
 
@@ -336,18 +364,32 @@ export default function App() {
       window.speechSynthesis.getVoices();
     }
 
-    const onFirstPointer = () => {
+    const markGreetingStarted = () => {
       if (hasWelcomedRef.current) return;
       hasWelcomedRef.current = true;
       setHasWelcomedVoice(true);
       playJarvisChime();
+    };
+
+    const onFirstPointer = () => {
+      if (hasWelcomedRef.current) return;
+      markGreetingStarted();
       speakWithPersona(WELCOME_GREETING, {
-        targetPersonaId: personaIdRef.current,
+        targetPersonaId: "jarvis",
         forceSpeak: false,
       });
     };
 
     window.addEventListener("pointerdown", onFirstPointer, { once: true });
+    if (!startupSpeechAttemptedRef.current) {
+      startupSpeechAttemptedRef.current = true;
+      speakWithPersona(WELCOME_GREETING, {
+        targetPersonaId: "jarvis",
+        forceSpeak: false,
+        onStarted: markGreetingStarted,
+      });
+    }
+
     return () => {
       window.removeEventListener("pointerdown", onFirstPointer);
     };
@@ -427,6 +469,35 @@ export default function App() {
 
       const nextHistory = [...messagesRef.current, userMsg];
       setMessages(nextHistory);
+
+      if (isJarvisWakePhrase(romanUserText)) {
+        const jarvis = PERSONAS.jarvis;
+        if (personaIdRef.current !== jarvis.id) {
+          personaIdRef.current = jarvis.id;
+          setPersonaId(jarvis.id);
+        }
+        if (!liveModeRef.current && speechSupported) {
+          liveModeRef.current = true;
+          setIsLiveMode(true);
+        }
+        setMode("Listening");
+        const wakeMsg = {
+          id: Date.now() + 1,
+          sender: "jarvis",
+          personaName: jarvis.name,
+          text: JARVIS_WAKE_REPLY,
+          time: formatMsgTime(),
+          via: "system",
+          aiSource: "WAKE_UP",
+        };
+        setMessages((prev) => [...prev, wakeMsg]);
+        setLastLog(JARVIS_WAKE_REPLY);
+        speakWithPersona(JARVIS_WAKE_REPLY, {
+          targetPersonaId: jarvis.id,
+          forceSpeak: true,
+        });
+        return;
+      }
 
       // If user called a persona name or wake phrase alone (e.g. "Jarvis utho" / "Friday" / "Ultron")
       if (detectedPersona && isPurePersonaWakeCall(romanUserText)) {
