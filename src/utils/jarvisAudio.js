@@ -1,7 +1,7 @@
 import { PERSONAS, stripPersonaDots } from "./personas";
 
-const MALE_HINTS = /male|daniel|george|ryan|david|mark|ravi|asad|guy|andrew|christopher|eric|roger|steffan/i;
-const FEMALE_HINTS = /female|libby|sonia|hazel|zira|aria|jenny|samantha|heera|uzma|ana|michelle|emma|ava|neerja/i;
+const MALE_HINTS = /\bmale\b|daniel|george|ryan|david|mark|ravi|asad|guy|andrew|christopher|eric|roger|steffan|hemant|madhur/i;
+const FEMALE_HINTS = /\bfemale\b|libby|sonia|hazel|zira|aria|jenny|samantha|heera|uzma|ana|michelle|emma|ava|neerja|kalpana|swara/i;
 
 export async function ensureMicrophoneAccess() {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
@@ -67,61 +67,42 @@ export function playJarvisChime() {
     }
 }
 
-export function pickPersonaVoice(personaId = "jarvis") {
-    if (typeof window === "undefined" || !("speechSynthesis" in window)) {
-        return { voice: null, mode: "roman" };
-    }
-
+export function pickPersonaVoice(personaId = "jarvis", availableVoices) {
     const persona = PERSONAS[personaId] || PERSONAS.jarvis;
-    const voices = window.speechSynthesis.getVoices() || [];
+    const voices =
+        availableVoices ||
+        (typeof window !== "undefined" && "speechSynthesis" in window
+            ? window.speechSynthesis.getVoices()
+            : []);
     if (!voices.length) {
         return { voice: null, mode: "roman" };
     }
 
     const genderRegex = persona.voiceGender === "female" ? FEMALE_HINTS : MALE_HINTS;
+    const urduVoices = voices.filter((voice) => /^ur/i.test(voice.lang || ""));
+    const hindiIndianVoices = voices.filter((voice) => /^(hi|en-in)/i.test(voice.lang || ""));
+    const preferredVoices = urduVoices.length
+        ? urduVoices
+        : hindiIndianVoices.length
+          ? hindiIndianVoices
+          : voices;
 
-    // 1. Prefer gender-matched Urdu voice if available (e.g. Microsoft Asad for male, Uzma for female)
-    const urduGenderMatch = voices.find(
-        (v) => (/^ur/i.test(v.lang) || /urdu/i.test(v.name)) && genderRegex.test(v.name)
-    );
-    if (urduGenderMatch) {
-        return { voice: urduGenderMatch, mode: "urdu" };
-    }
-
-    // 2. For female personas (Friday, Edith, Karen), prefer a clear female voice over male Urdu so voice changes noticeably
-    const genderPreferredVoice =
-        voices.find(
-            (v) =>
-                genderRegex.test(v.name) &&
-                persona.voiceLangPref.some((p) => v.lang.toLowerCase().startsWith(p.toLowerCase()))
-        ) || voices.find((v) => genderRegex.test(v.name) && /^en/i.test(v.lang));
-
-    if (genderPreferredVoice) {
-        return { voice: genderPreferredVoice, mode: "roman" };
-    }
-
-    // 3. Any Urdu voice
-    const anyUrdu = voices.find((v) => /^ur/i.test(v.lang) || /urdu/i.test(v.name));
-    if (anyUrdu) {
-        return { voice: anyUrdu, mode: "urdu" };
-    }
-
-    // 4. Preferred language fallback
-    for (const langPref of persona.voiceLangPref) {
-        const match = voices.find((v) => v.lang.toLowerCase().startsWith(langPref.toLowerCase()));
-        if (match) {
-            return { voice: match, mode: "roman" };
-        }
-    }
-
-    return { voice: voices[0] || null, mode: "roman" };
+    return {
+        voice: preferredVoices.find((voice) => genderRegex.test(voice.name || "")) || preferredVoices[0],
+        mode: "roman",
+    };
 }
 
 export function formatRomanForSpeech(romanText) {
-    return stripPersonaDots(romanText || "")
+    const cleanedText = stripPersonaDots(romanText || "")
+        .replace(/[`*_#>]/g, " ")
+        .replace(/[^\p{L}\p{N}\s.,!?;:'"-]/gu, " ")
+        .replace(/\r?\n+/g, ", ")
+        .replace(/\s+([,.!?;:])/g, "$1")
+        .replace(/([,.!?;:])(?=\S)/g, "$1 ")
+        .replace(/\s{2,}/g, " ")
         .replace(/\bAssalam o Alaikum\b/gi, "Assalaam o Alaikum")
         .replace(/\bWa Alaikum Assalam\b/gi, "Wa Alaikum Assalaam")
-        .replace(/\bhoon\b/gi, "hu")
         .replace(/\bmein\b/gi, "may")
         .replace(/\bhain\b/gi, "hayn")
         .replace(/\bhai\b/gi, "hay")
@@ -129,5 +110,25 @@ export function formatRomanForSpeech(romanText) {
         .replace(/\bkaroon\b/gi, "karu")
         .replace(/\bjao\b/gi, "jaao")
         .replace(/\bbolein\b/gi, "bolay")
-        .replace(/\bkarein\b/gi, "karay");
+        .replace(/\bkarein\b/gi, "karay")
+        .replace(/\bJarvis\b/gi, "Jarvis")
+        .trim();
+
+    const sentences = cleanedText.match(/[^.!?]+[.!?]?/g) || [];
+    return sentences
+        .map((sentence) => {
+            let remaining = sentence.trim();
+            const chunks = [];
+            while (remaining.length > 140) {
+                const pauseAt = remaining.lastIndexOf(" ", 130);
+                const splitAt = pauseAt > 80 ? pauseAt : remaining.indexOf(" ", 140);
+                if (splitAt < 0) break;
+                chunks.push(`${remaining.slice(0, splitAt).trim()},`);
+                remaining = remaining.slice(splitAt + 1).trim();
+            }
+            if (remaining) chunks.push(remaining);
+            return chunks.join(" ");
+        })
+        .filter(Boolean)
+        .join(" ");
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Mic, MicOff, Send, Trash2, Volume2, VolumeX } from "lucide-react";
 import { toRomanUrdu } from "../utils/romanUrdu";
+import { getVoiceKey } from "../utils/personas";
 
 const LANG_LABEL = {
     "ur-PK": "MIC: UR",
@@ -24,6 +25,9 @@ export default function RomanUrduChat({
     onToggleSpeechLang,
     voiceReplyEnabled,
     onToggleVoiceReply,
+    voices = [],
+    selectedVoiceId = "",
+    onSelectVoice,
     interimTranscript,
     voiceError,
 }) {
@@ -93,6 +97,25 @@ export default function RomanUrduChat({
                         {voiceReplyEnabled ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
                         <span>{voiceReplyEnabled ? "BOLAY" : "MUTE"}</span>
                     </button>
+
+                    {onSelectVoice && (
+                        <label className="flex items-center gap-1 text-slate-400" title="Speech voice">
+                            <span className="sr-only">System voice</span>
+                            <select
+                                value={selectedVoiceId}
+                                onChange={(event) => onSelectVoice(event.target.value)}
+                                className="max-w-28 rounded border border-white/15 bg-[#040912] px-1.5 py-0.5 text-[10px] text-slate-300 focus:border-cyan-400/40 focus:outline-none"
+                                aria-label="Speech voice"
+                            >
+                                {voices.length === 0 && <option value="">Loading voice...</option>}
+                                {voices.map((voice) => (
+                                    <option key={getVoiceKey(voice)} value={getVoiceKey(voice)}>
+                                        {voice.name} ({voice.lang})
+                                    </option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
 
                     <button
                         type="button"

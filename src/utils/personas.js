@@ -7,8 +7,8 @@ export const PERSONAS = {
         badge: "JARVIS",
         subtitle: "Just A Rather Very Intelligent System",
         accent: "cyan",
-        pitch: 0.95,
-        rate: 1.0,
+        pitch: 0.94,
+        rate: 0.98,
         voiceGender: "male",
         voiceLangPref: ["en-GB", "en-IN", "ur-PK"],
         tonePrompt:
@@ -29,8 +29,8 @@ export const PERSONAS = {
         badge: "FRIDAY",
         subtitle: "Female Replacement Intelligent Digital Assistant Youth",
         accent: "emerald",
-        pitch: 1.15,
-        rate: 1.08,
+        pitch: 1.08,
+        rate: 1.05,
         voiceGender: "female",
         voiceLangPref: ["en-IE", "en-GB", "en-IN", "ur-PK"],
         tonePrompt:
@@ -51,8 +51,8 @@ export const PERSONAS = {
         badge: "EDITH",
         subtitle: "Even Dead I'm The Hero — Security & Analysis",
         accent: "sky",
-        pitch: 1.05,
-        rate: 1.02,
+        pitch: 1.02,
+        rate: 1.0,
         voiceGender: "female",
         voiceLangPref: ["en-US", "en-GB", "en-IN", "ur-PK"],
         tonePrompt:
@@ -73,8 +73,8 @@ export const PERSONAS = {
         badge: "KAREN",
         subtitle: "Warm Neural Suit Companion",
         accent: "violet",
-        pitch: 1.2,
-        rate: 1.0,
+        pitch: 1.12,
+        rate: 0.98,
         voiceGender: "female",
         voiceLangPref: ["en-US", "en-IN", "ur-PK"],
         tonePrompt:
@@ -95,7 +95,7 @@ export const PERSONAS = {
         badge: "ULTRON",
         subtitle: "Supreme Autonomous Neural Core",
         accent: "rose",
-        pitch: 0.7,
+        pitch: 0.78,
         rate: 0.9,
         voiceGender: "male",
         voiceLangPref: ["en-US", "en-GB", "en-IN", "ur-PK"],
@@ -120,6 +120,11 @@ export function stripPersonaDots(text) {
         .replace(/\bE\.D\.I\.T\.H\.?/gi, "Edith")
         .replace(/\bK\.A\.R\.E\.N\.?/gi, "Karen")
         .replace(/\bU\.L\.T\.R\.O\.N\.?/gi, "Ultron");
+}
+
+export function getVoiceKey(voice) {
+    if (!voice) return "";
+    return voice.voiceURI || `${voice.name || ""}::${voice.lang || ""}`;
 }
 
 export function detectPersonaInText(text) {

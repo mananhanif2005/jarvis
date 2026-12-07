@@ -10,7 +10,7 @@ import {
   pickPersonaVoice,
   playJarvisChime,
 } from "./utils/jarvisAudio";
-import { detectPersonaInText, PERSONAS, stripPersonaDots } from "./utils/personas";
+import { detectPersonaInText, getVoiceKey, PERSONAS, stripPersonaDots } from "./utils/personas";
 
 const CHAT_STORAGE_KEY = "jarvis_roman_urdu_chat_v1";
 const TASKS_STORAGE_KEY = "jarvis_directives_v1";
@@ -21,9 +21,6 @@ const SPEECH_LANGS = ["en-IN", "ur-PK", "hi-IN", "en-US"];
 
 const WELCOME_GREETING =
   "Assalam o Alaikum mere dost! Kaise ho yaar? Main Jarvis hoon — Iron Man style mein tumhara dost aur assistant tayyar hai.";
-const WELCOME_URDU =
-  "السلام علیکم میرے دوست! کیسے ہو یار؟ میں جاروس ہوں — بالکل تیار ہوں، بتاؤ آج کیا کرنا ہے؟";
-
 const DEFAULT_TASKS = [
   { id: 1, title: "Sync local HUD telemetry bus", priority: "HIGH", done: false },
   { id: 2, title: "Verify Rahim Yar Khan weather API", priority: "MED", done: true },
@@ -116,6 +113,8 @@ export default function App() {
   const [isAiThinking, setIsAiThinking] = useState(false);
   const [speechLang, setSpeechLang] = useState("en-IN");
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
+  const [systemVoices, setSystemVoices] = useState([]);
+  const [selectedVoiceId, setSelectedVoiceId] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
   const [voiceError, setVoiceError] = useState("");
   const [micDeviceLabel, setMicDeviceLabel] = useState("");
@@ -198,6 +197,23 @@ export default function App() {
     Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !("speechSynthesis" in window)) return undefined;
+
+    const synthesis = window.speechSynthesis;
+    const updateVoices = () => {
+      const voices = synthesis.getVoices();
+      setSystemVoices(voices);
+      setSelectedVoiceId((current) =>
+        voices.some((voice) => getVoiceKey(voice) === current) ? current : ""
+      );
+    };
+
+    updateVoices();
+    synthesis.addEventListener("voiceschanged", updateVoices);
+    return () => synthesis.removeEventListener("voiceschanged", updateVoices);
+  }, []);
+
+  useEffect(() => {
     return () => {
       liveModeRef.current = false;
       stopReasonRef.current = "manual";
@@ -229,16 +245,10 @@ export default function App() {
 
   const speakWithPersona = useCallback(
     (romanText, options = {}) => {
-      const {
-        urduText = "",
-        forceSpeak = false,
-        targetPersonaId = personaIdRef.current,
-        onFinished,
-      } = options;
+      const { forceSpeak = false, targetPersonaId = personaIdRef.current, onFinished } = options;
 
       const persona = PERSONAS[targetPersonaId] || PERSONAS.jarvis;
       const cleanRoman = stripPersonaDots(romanText);
-      const cleanUrdu = stripPersonaDots(urduText);
 
       const canSpeak =
         (forceSpeak || voiceReplyRef.current) &&
@@ -274,17 +284,17 @@ export default function App() {
       speakTimerRef.current = setTimeout(() => {
         try {
           synth.resume();
-          const { voice, mode: voiceMode } = pickPersonaVoice(persona.id);
-          const spokenText =
-            voiceMode === "urdu" && cleanUrdu ? cleanUrdu : formatRomanForSpeech(cleanRoman);
+          const preferredVoice = pickPersonaVoice(persona.id, systemVoices).voice;
+          const voice =
+            systemVoices.find((candidate) => getVoiceKey(candidate) === selectedVoiceId) ||
+            preferredVoice;
+          const spokenText = formatRomanForSpeech(cleanRoman);
 
           const utterance = new SpeechSynthesisUtterance(spokenText);
           if (voice) {
             utterance.voice = voice;
-            utterance.lang = voice.lang;
-          } else {
-            utterance.lang = cleanUrdu && voiceMode === "urdu" ? "ur-PK" : "en-IN";
           }
+          utterance.lang = voice?.lang || "ur-PK";
           utterance.pitch = persona.pitch;
           utterance.rate = persona.rate;
 
@@ -317,7 +327,7 @@ export default function App() {
         }
       }, hadQueuedSpeech ? 80 : 15);
     },
-    [scheduleRelisten]
+    [scheduleRelisten, selectedVoiceId, systemVoices]
   );
 
   // Unlock voices & trigger initial welcome on first click
@@ -332,7 +342,6 @@ export default function App() {
       setHasWelcomedVoice(true);
       playJarvisChime();
       speakWithPersona(WELCOME_GREETING, {
-        urduText: WELCOME_URDU,
         targetPersonaId: personaIdRef.current,
         forceSpeak: false,
       });
@@ -366,7 +375,6 @@ export default function App() {
           },
         ]);
         speakWithPersona(nextPersona.introRoman, {
-          urduText: nextPersona.introUrdu,
           targetPersonaId: nextPersonaId,
           forceSpeak: true,
         });
@@ -440,7 +448,6 @@ export default function App() {
         setMessages((prev) => [...prev, wakeMsg]);
         setLastLog(p.introRoman);
         speakWithPersona(p.introRoman, {
-          urduText: p.introUrdu,
           targetPersonaId: detectedPersona,
           forceSpeak: true,
         });
@@ -501,7 +508,6 @@ export default function App() {
         setMessages((prev) => [...prev, jarvisMsg]);
         setLastLog(cleanReply);
         speakWithPersona(cleanReply, {
-          urduText: result.urduReply || "",
           targetPersonaId: activePid,
         });
       } finally {
@@ -802,7 +808,6 @@ export default function App() {
     ]);
 
     speakWithPersona(activePersona.introRoman, {
-      urduText: activePersona.introUrdu,
       targetPersonaId: activePersona.id,
       forceSpeak: true,
     });
@@ -820,7 +825,6 @@ export default function App() {
     playJarvisChime();
     setLastLog(activePersona.introRoman);
     speakWithPersona(activePersona.introRoman, {
-      urduText: activePersona.introUrdu,
       targetPersonaId: activePersona.id,
       forceSpeak: true,
     });
@@ -881,6 +885,13 @@ export default function App() {
         }
         voiceReplyEnabled={voiceReplyEnabled}
         onToggleVoiceReply={() => setVoiceReplyEnabled((prev) => !prev)}
+        voices={systemVoices}
+        selectedVoiceId={
+          selectedVoiceId ||
+          getVoiceKey(pickPersonaVoice(personaId, systemVoices).voice) ||
+          ""
+        }
+        onSelectVoice={setSelectedVoiceId}
         interimTranscript={interimTranscript}
         voiceError={voiceError}
       />
