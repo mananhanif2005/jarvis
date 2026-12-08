@@ -7,6 +7,7 @@ import {
     Globe2,
     Mic,
     MicOff,
+    MessageSquareText,
     Radio,
     Settings,
     Shield,
@@ -91,6 +92,7 @@ export default function JarvisDashboard({
     isListening,
     isSpeaking,
     isAiThinking,
+    isLiveMode,
     speechLang,
     onToggleSpeechLang,
     personaId = "jarvis",
@@ -98,6 +100,7 @@ export default function JarvisDashboard({
     onSelectPersona,
     onSpeakDemo,
     onToggleListening,
+    onToggleLiveMode,
     speechSupported,
     voiceError,
     voiceReplyEnabled,
@@ -310,6 +313,22 @@ export default function JarvisDashboard({
                             <span className="orb-name">
                                 {activePersona.id === "jarvis" ? "J.A.R.V.I.S" : activePersona.badge}
                             </span>
+                            {isCoreActive && (
+                                <span className={`orb-waveform${isListening ? " listening" : ""}`} aria-hidden="true">
+                                    {[7, 13, 18, 11, 16, 8, 14].map((height, index) => (
+                                        <i
+                                            key={`orb-wave-${index}`}
+                                            style={{ "--wave-height": `${height}px`, "--wave-delay": `${index * 65}ms` }}
+                                        />
+                                    ))}
+                                </span>
+                            )}
+                            {isListening && (
+                                <span className="orb-listening-hud">
+                                    <strong>LISTENING...</strong>
+                                    <small>MIC LEVEL: 100%</small>
+                                </span>
+                            )}
                         </span>
                     </button>
 
@@ -341,6 +360,18 @@ export default function JarvisDashboard({
                         >
                             {isListening ? <MicOff /> : <Mic />}
                             <span>{isListening ? "MUTE" : "MIC"}</span>
+                        </button>
+                        <button
+                            className={`control-button control-live-chat${isLiveMode ? " control-active" : ""}`}
+                            type="button"
+                            onClick={onToggleLiveMode}
+                            disabled={!speechSupported}
+                            aria-pressed={isLiveMode}
+                            aria-label={isLiveMode ? "Turn live chat off" : "Turn live chat on"}
+                            title={isLiveMode ? "End live chat" : "Start live chat"}
+                        >
+                            <MessageSquareText />
+                            <span>{isLiveMode ? "LIVE CHAT ON" : "LIVE CHAT"}</span>
                         </button>
                         <button
                             className={`control-button${voiceReplyEnabled ? " control-active" : ""}`}

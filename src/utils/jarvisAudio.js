@@ -5,7 +5,10 @@ const FEMALE_HINTS = /\bfemale\b|libby|sonia|hazel|zira|aria|jenny|samantha|heer
 
 export async function ensureMicrophoneAccess() {
     if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
-        return { ok: true, label: "Browser Default Mic" };
+        return {
+            ok: false,
+            error: "Mic access denied or blocked. Please allow mic in browser settings.",
+        };
     }
 
     try {
@@ -19,18 +22,18 @@ export async function ensureMicrophoneAccess() {
         if (name === "NotAllowedError" || name === "PermissionDeniedError") {
             return {
                 ok: false,
-                error: "Browser ne Mic permission block ki hai — address bar ke lock/mic icon se Allow karein.",
+                error: "Mic access denied or blocked. Please allow mic in browser settings.",
             };
         }
         if (name === "NotFoundError" || name === "DevicesNotFoundError") {
             return {
                 ok: false,
-                error: "System mein koi microphone device nahi mila.",
+                error: "No microphone was found. Connect a microphone and try again.",
             };
         }
         return {
             ok: false,
-            error: `Mic open nahi ho saka (${name || "unknown error"}).`,
+            error: `Microphone could not be opened (${name || "unknown error"}).`,
         };
     }
 }

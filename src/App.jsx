@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import JarvisDashboard from "./components/JarvisDashboard";
 import RomanUrduHistory from "./components/RomanUrduHistory";
+import edithAvatar from "./assets/images/edith.jpg";
+import fridayAvatar from "./assets/images/friday.jpg";
+import jarvisAvatar from "./assets/images/jarvis.jpg";
+import kiranAvatar from "./assets/images/kiran.jpg";
+import ultronAvatar from "./assets/images/ultron.jpg";
 import { toRomanUrdu } from "./utils/romanUrdu";
 import { generateJarvisAiReply } from "./services/aiService";
 import {
@@ -22,7 +27,14 @@ const TASKS_STORAGE_KEY = "jarvis_directives_v1";
 const MODE_STORAGE_KEY = "jarvis_core_mode_v1";
 const PERSONA_STORAGE_KEY = "jarvis_active_persona_v1";
 const VALID_MODES = ["Standby", "Listening", "Processing", "Diagnostic"];
-const SPEECH_LANGS = ["en-IN", "ur-PK", "hi-IN", "en-US"];
+const SPEECH_LANGS = ["ur-PK", "en-IN", "en-US", "hi-IN"];
+const PERSONA_AVATARS = {
+  jarvis: jarvisAvatar,
+  friday: fridayAvatar,
+  edith: edithAvatar,
+  kiran: kiranAvatar,
+  ultron: ultronAvatar,
+};
 
 const WELCOME_GREETING = "Sir aap ka welcome hai.";
 const JARVIS_WAKE_REPLY = "Aap ke liye hamesha, sir.";
@@ -32,15 +44,35 @@ const DEFAULT_TASKS = [
 ];
 
 const DEFAULT_MESSAGES = [
-  {
-    id: 1,
-    sender: "jarvis",
+  createMessage("jarvis", {
     personaName: "Jarvis",
     text: WELCOME_GREETING,
-    time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: true }),
     via: "system",
-  },
+  }),
 ];
+
+function getMessageIdentity(message) {
+  const rawSender = String(message.sender || "").toLowerCase();
+  if (rawSender === "user" || rawSender === "you") {
+    return { sender: "YOU", avatar: "user" };
+  }
+  const personaId = PERSONAS[rawSender]
+    ? rawSender
+    : Object.keys(PERSONAS).find(
+        (id) => PERSONAS[id].name.toLowerCase() === String(message.personaName || "").toLowerCase()
+      ) || "jarvis";
+  return { sender: PERSONAS[personaId].badge, avatar: PERSONA_AVATARS[personaId] };
+}
+
+function createMessage(sender, details) {
+  const identity = getMessageIdentity({ sender });
+  return {
+    id: Date.now(),
+    ...identity,
+    time: formatMsgTime(),
+    ...details,
+  };
+}
 
 function loadSavedMessages() {
   try {
@@ -48,23 +80,21 @@ function loadSavedMessages() {
     if (!raw) return DEFAULT_MESSAGES;
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_MESSAGES;
-    const savedMessages = parsed.map((m) => ({
-      ...m,
-      text: stripPersonaDots(m.text),
-      personaName: m.personaName ? stripPersonaDots(m.personaName) : "Jarvis",
+    const savedMessages = parsed.map((message) => ({
+      ...message,
+      ...getMessageIdentity(message),
+      text: stripPersonaDots(message.text),
+      personaName: message.personaName ? stripPersonaDots(message.personaName) : "Jarvis",
     }));
     const lastMessage = savedMessages[savedMessages.length - 1];
-    if (lastMessage?.sender === "jarvis" && lastMessage.text === WELCOME_GREETING) return savedMessages;
+    if (lastMessage?.sender === "JARVIS" && lastMessage.text === WELCOME_GREETING) return savedMessages;
     return [
       ...savedMessages,
-      {
-        id: Date.now(),
-        sender: "jarvis",
+      createMessage("jarvis", {
         personaName: "Jarvis",
         text: WELCOME_GREETING,
-        time: formatMsgTime(),
         via: "system",
-      },
+      }),
     ];
   } catch {
     return DEFAULT_MESSAGES;
@@ -129,7 +159,7 @@ export default function App() {
   const [isLiveMode, setIsLiveMode] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isAiThinking, setIsAiThinking] = useState(false);
-  const [speechLang, setSpeechLang] = useState("en-IN");
+  const [speechLang, setSpeechLang] = useState("ur-PK");
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
   const [systemVoices, setSystemVoices] = useState([]);
   const [selectedVoiceId, setSelectedVoiceId] = useState("");
@@ -138,6 +168,7 @@ export default function App() {
 
   const recognitionRef = useRef(null);
   const recognitionActiveRef = useRef(false);
+  const recognitionStartingRef = useRef(false);
   const stopReasonRef = useRef(null);
   const messagesRef = useRef(messages);
   const tasksRef = useRef(tasks);
@@ -147,7 +178,6 @@ export default function App() {
   const isSpeakingRef = useRef(false);
   const speechLangRef = useRef(speechLang);
   const voiceReplyRef = useRef(voiceReplyEnabled);
-  const silentRetriesRef = useRef(0);
   const hasWelcomedRef = useRef(false);
   const speakTimerRef = useRef(null);
   const speakWatchdogRef = useRef(null);
@@ -406,15 +436,12 @@ export default function App() {
       if (announce) {
         setMessages((prev) => [
           ...prev,
-          {
-            id: Date.now(),
-            sender: "jarvis",
+          createMessage(nextPersonaId, {
             personaName: nextPersona.name,
             text: nextPersona.introRoman,
-            time: formatMsgTime(),
             via: "system",
             aiSource: "VOICE_SWITCH",
-          },
+          }),
         ]);
         speakWithPersona(nextPersona.introRoman, {
           targetPersonaId: nextPersonaId,
@@ -431,15 +458,12 @@ export default function App() {
     setLastLog(demoText);
     setMessages((prev) => [
       ...prev,
-      {
-        id: Date.now(),
-        sender: "jarvis",
+      createMessage(persona.id, {
         personaName: persona.name,
         text: demoText,
-        time: formatMsgTime(),
         via: "system",
         aiSource: "DEMO",
-      },
+      }),
     ]);
     speakWithPersona(demoText, { targetPersonaId: persona.id, forceSpeak: true });
   }, [speakWithPersona]);
@@ -448,8 +472,6 @@ export default function App() {
     async (rawText, via = "text") => {
       const romanUserText = stripPersonaDots(toRomanUrdu(rawText));
       if (!romanUserText) return;
-
-      silentRetriesRef.current = 0;
 
       // Detect persona switching in user voice or text
       const detectedPersona = detectPersonaInText(romanUserText);
@@ -467,13 +489,10 @@ export default function App() {
         stopReasonRef.current = "manual";
       }
 
-      const userMsg = {
-        id: Date.now(),
-        sender: "user",
+      const userMsg = createMessage("user", {
         text: romanUserText,
-        time: formatMsgTime(),
         via,
-      };
+      });
 
       const nextHistory = [...messagesRef.current, userMsg];
       setMessages(nextHistory);
@@ -489,15 +508,12 @@ export default function App() {
           setIsLiveMode(true);
         }
         setMode("Listening");
-        const wakeMsg = {
-          id: Date.now() + 1,
-          sender: "jarvis",
+        const wakeMsg = createMessage(jarvis.id, {
           personaName: jarvis.name,
           text: JARVIS_WAKE_REPLY,
-          time: formatMsgTime(),
           via: "system",
           aiSource: "WAKE_UP",
-        };
+        });
         setMessages((prev) => [...prev, wakeMsg]);
         setLastLog(JARVIS_WAKE_REPLY);
         speakWithPersona(JARVIS_WAKE_REPLY, {
@@ -515,15 +531,12 @@ export default function App() {
           setIsLiveMode(true);
         }
         setMode("Listening");
-        const wakeMsg = {
-          id: Date.now() + 1,
-          sender: "jarvis",
+        const wakeMsg = createMessage(detectedPersona, {
           personaName: p.name,
           text: p.introRoman,
-          time: formatMsgTime(),
           via: "system",
           aiSource: personaChanged ? "VOICE_SWITCH" : "WAKE_UP",
-        };
+        });
         setMessages((prev) => [...prev, wakeMsg]);
         setLastLog(p.introRoman);
         speakWithPersona(p.introRoman, {
@@ -574,17 +587,14 @@ export default function App() {
         }
 
         const cleanReply = stripPersonaDots(result.reply);
-        const jarvisMsg = {
-          id: Date.now() + 2,
-          sender: "jarvis",
+        const assistantMsg = createMessage(activePid, {
           personaName: activePersona.name,
           text: cleanReply,
-          time: formatMsgTime(),
           via: "system",
           aiSource: result.aiSource,
-        };
+        });
 
-        setMessages((prev) => [...prev, jarvisMsg]);
+        setMessages((prev) => [...prev, assistantMsg]);
         setLastLog(cleanReply);
         speakWithPersona(cleanReply, {
           targetPersonaId: activePid,
@@ -604,7 +614,13 @@ export default function App() {
   const startRecognitionWithLang = useCallback(
     (initialLang) => {
       const launch = (langToUse) => {
-        if (isSpeakingRef.current || recognitionActiveRef.current) return;
+        if (
+          isSpeakingRef.current ||
+          recognitionActiveRef.current ||
+          recognitionStartingRef.current
+        ) {
+          return;
+        }
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) return;
 
@@ -614,7 +630,7 @@ export default function App() {
         const recognition = new SpeechRecognition();
         recognition.lang = langToUse;
         recognition.interimResults = true;
-        recognition.continuous = true;
+        recognition.continuous = false;
 
         let latestInterim = "";
         let committedAnyFinal = false;
@@ -622,6 +638,7 @@ export default function App() {
         let switchingLang = false;
 
         recognition.onstart = () => {
+          recognitionStartingRef.current = false;
           recognitionActiveRef.current = true;
           setIsListening(true);
           setMode("Listening");
@@ -650,19 +667,18 @@ export default function App() {
             committedAnyFinal = true;
             latestInterim = "";
             setInterimTranscript("");
+            stopReasonRef.current = "answered";
             handleUserTalkRef.current(finalText.trim(), "voice");
-            if (!liveModeRef.current) {
-              stopReasonRef.current = "answered";
-              try {
-                recognition.stop();
-              } catch {
-                // Ignore stop error
-              }
+            try {
+              recognition.stop();
+            } catch {
+              // Ignore stop error
             }
           }
         };
 
         recognition.onerror = (event) => {
+          recognitionStartingRef.current = false;
           if (event.error === "language-not-supported") {
             const nextIdx = SPEECH_LANGS.indexOf(langToUse) + 1;
             if (nextIdx < SPEECH_LANGS.length) {
@@ -679,9 +695,7 @@ export default function App() {
             blockedError = true;
             liveModeRef.current = false;
             setIsLiveMode(false);
-            setVoiceError(
-              "Browser ne Mic ya Speech service block ki hai — Chrome/Edge mein lock icon se Microphone Allow karein."
-            );
+            setVoiceError("Mic access denied or blocked. Please allow mic in browser settings.");
           } else if (event.error === "audio-capture") {
             blockedError = true;
             liveModeRef.current = false;
@@ -704,6 +718,7 @@ export default function App() {
         };
 
         recognition.onend = () => {
+          recognitionStartingRef.current = false;
           recognitionActiveRef.current = false;
           setIsListening(false);
           setInterimTranscript("");
@@ -729,15 +744,7 @@ export default function App() {
             liveModeRef.current &&
             !isSpeakingRef.current
           ) {
-            if (silentRetriesRef.current < 6) {
-              silentRetriesRef.current += 1;
-              scheduleRelisten(280);
-            } else {
-              liveModeRef.current = false;
-              setIsLiveMode(false);
-              setVoiceError("Khamoshi ki wajah se live mic pause ho gaya — dobara click karein.");
-              setLastLog("Live mic pause ho gaya — bolne ke liye dobara click karein.");
-            }
+            scheduleRelisten(500);
             return;
           }
 
@@ -748,8 +755,10 @@ export default function App() {
 
         recognitionRef.current = recognition;
         try {
+          recognitionStartingRef.current = true;
           recognition.start();
         } catch {
+          recognitionStartingRef.current = false;
           recognitionActiveRef.current = false;
           setIsListening(false);
           setVoiceError("Mic start nahi ho saka — dobara click karein.");
@@ -797,7 +806,6 @@ export default function App() {
     clearTimeout(speakWatchdogRef.current);
     isSpeakingRef.current = false;
     setIsSpeaking(false);
-    silentRetriesRef.current = 0;
     startRecognitionWithLang(speechLang);
   }, [isListening, speechLang, speechSupported, startRecognitionWithLang]);
 
@@ -863,22 +871,18 @@ export default function App() {
     voiceReplyRef.current = true;
     liveModeRef.current = true;
     setIsLiveMode(true);
-    silentRetriesRef.current = 0;
 
     playJarvisChime();
     setMode("Listening");
     setLastLog(activePersona.introRoman);
     setMessages((prev) => [
       ...prev,
-      {
-        id: Date.now(),
-        sender: "jarvis",
+      createMessage(activePersona.id, {
         personaName: activePersona.name,
         text: activePersona.introRoman,
-        time: formatMsgTime(),
         via: "system",
         aiSource: "LIVE_START",
-      },
+      }),
     ]);
 
     speakWithPersona(activePersona.introRoman, {
@@ -890,14 +894,11 @@ export default function App() {
   const handleClearMessages = useCallback(() => {
     const activePersona = PERSONAS[personaIdRef.current] || PERSONAS.jarvis;
     const resetMsg = [
-      {
-        id: Date.now(),
-        sender: "jarvis",
+    createMessage(activePersona.id, {
         personaName: activePersona.name,
         text: `Purani guftagu saaf kar di gayi hai, mere dost! Main ${activePersona.name} hoon, chalo phir se baat shuru karte hain.`,
-        time: formatMsgTime(),
         via: "system",
-      },
+    }),
     ];
     setMessages(resetMsg);
     setLastLog("Saved guftagu saaf kar di gayi.");
@@ -916,7 +917,6 @@ export default function App() {
         isLiveMode={isLiveMode}
         isAiThinking={isAiThinking}
         onToggleListening={handleToggleListening}
-        onToggleLiveMode={handleToggleLiveMode}
         speechSupported={speechSupported}
         speechLang={speechLang}
         onToggleSpeechLang={handleToggleSpeechLang}
@@ -944,6 +944,7 @@ export default function App() {
       isListening={isListening}
       isSpeaking={isSpeaking}
       isAiThinking={isAiThinking}
+      isLiveMode={isLiveMode}
       speechLang={speechLang}
       onToggleSpeechLang={handleToggleSpeechLang}
       personaId={personaId}
@@ -951,6 +952,7 @@ export default function App() {
       voiceError={voiceError}
       onSpeakDemo={handleSpeakDemo}
       onToggleListening={handleToggleListening}
+      onToggleLiveMode={handleToggleLiveMode}
       speechSupported={speechSupported}
       voiceReplyEnabled={voiceReplyEnabled}
       onToggleVoiceReply={() => setVoiceReplyEnabled((prev) => !prev)}
